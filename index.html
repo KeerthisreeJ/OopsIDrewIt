@@ -1,0 +1,270 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MOF Wulff Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#eceff6;--p:#fffffff2;--t:#141722;--m:#5d6479;--a:#d6174f;--b:#00967f;--l:#14182226;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#05070f;--p:#0d1220d9;--t:#e9edf8;--m:#8a93ad;--a:#ff4d7e;--b:#35e0c2;--l:#ffffff22;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#05070f;--p:#0d1220d9;--t:#e9edf8;--m:#8a93ad;--a:#ff4d7e;--b:#35e0c2;--l:#ffffff22;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 25% 15%,#ff4d7e22,transparent 50%),radial-gradient(ellipse at 85% 90%,#35e0c21c,transparent 45%),var(--bg);color:var(--t);font:14px/1.45 'Space Grotesk',system-ui,sans-serif}
+#app{display:grid;grid-template:auto 1fr/188px 1fr 330px;gap:10px;height:100%;padding:10px}
+header{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:19px;margin:0 12px 0 0;letter-spacing:.04em}header h1 span{color:var(--a)}
+#fn{color:var(--m)}
+button,.btn{background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer;backdrop-filter:blur(12px)}
+button:hover,.btn:hover{border-color:var(--b)}button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var(--b)}
+button.on{background:var(--a);color:#fff;border-color:var(--a)}
+#nv{display:flex;flex-direction:column;gap:6px;overflow:auto}#nv button{text-align:left}
+.g,#st,#in{background:var(--p);border:1px solid var(--l);border-radius:16px;backdrop-filter:blur(14px)}
+#st{position:relative;overflow:hidden;background:transparent}
+#cv{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#ctl{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;background:var(--p);border:1px solid var(--l);border-radius:14px;backdrop-filter:blur(14px)}
+#ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--m)}#ctl b{color:var(--t)}
+#msg{position:absolute;top:12px;left:12px;right:12px;padding:8px 12px;border-radius:10px;background:var(--p);border:1px solid var(--l)}
+#in{overflow:auto;padding:14px}#in h3{margin:0 0 8px;font-size:17px}
+section{border-top:1px solid var(--l);padding:8px 0;color:var(--m)}section h4{margin:0 0 4px;color:var(--b);font-size:13px;font-weight:600}
+.row{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;padding:2px 4px;border-radius:6px;cursor:pointer;color:var(--t);font-size:12px}
+.row.on{background:#ff4d7e30}.row i{height:6px;background:linear-gradient(90deg,var(--b),var(--a));border-radius:3px}.row em{font-style:normal;color:var(--m)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}td,th{padding:2px 5px;border-bottom:1px solid var(--l);text-align:left;color:var(--t)}th{color:var(--m);font-weight:600}tr.hi td{background:#ff4d7e30}
+#app.b{grid-template-columns:188px 1fr 440px}#m1.on,#m2.on{background:var(--b);color:#000;border-color:var(--b)}
+pre{background:#0004;padding:8px;border-radius:8px;overflow:auto;font-size:11px;color:var(--t)}
+@media(max-width:900px){html,body{height:auto}#app{display:block;height:auto}#nv{flex-direction:row;margin:10px 0}#st{height:68vh;margin-bottom:10px}}
+</style></head><body>
+<div id="app">
+<header><h1>MOF<span>·</span>WULFF LAB</h1><label class="btn">Upload CIF<input id="f" type="file" accept=".cif,.txt" hidden></label><button id="dm">Demo CIF</button><button id="pb">Part B: Mg-MOF-74</button><button id="pa">Part A: MOF-5</button><button id="m1">BFDH steps 1–11</button><button id="m2">CHGNet pipeline</button><button id="run">Run pipeline</button><span id="fn"></span></header>
+<nav id="nv"></nav>
+<main id="st"><canvas id="cv"></canvas><div id="ctl"></div><div id="msg">Drop a .cif anywhere, or use the upload button.</div></main>
+<aside id="in"></aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.sqrt(dot(a,a)),sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],gcd=(a,b)=>b?gcd(b,a%b):a,f2=x=>x.toFixed(2),hk=h=>h.join(' ');
+const cart=(f,A)=>[0,1,2].map(k=>f[0]*A[0][k]+f[1]*A[1][k]+f[2]*A[2][k]);
+const inv3=m=>{const[[a,b,c],[d,e,f],[g,h,i]]=m,A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,D=a*A+b*B+c*C;return[[A,c*h-b*i,b*f-c*e],[B,a*i-c*g,c*d-a*f],[C,b*g-a*h,a*e-b*d]].map(r=>r.map(x=>x/D))};
+const EL={H:[.31,0xffffff],C:[.76,0x9aa3b5],N:[.71,0x3b6cff],O:[.66,0xff3b30],F:[.57,0x90e050],S:[1.05,0xffd23f],P:[1.07,0xff8000],Cl:[1.02,0x1ff01f],Br:[1.2,0xa62929],Zn:[1.22,0x8088e0],Cu:[1.32,0xe8873a],Zr:[1.75,0x3bd9cc],Co:[1.26,0xf090a0],Fe:[1.32,0xe06633],Mg:[1.41,0x8aff00],Al:[1.21,0xbfa6a6],Ni:[1.24,0x50d050],Mn:[1.39,0x9c7ac7],Cd:[1.44,0xffd98f],Cr:[1.39,0x8a99c7],V:[1.53,0xa6a6ab],Ti:[1.6,0xbfc2c7]};
+const NM=new Set('H C N O F S P Cl Br I Si B Se'.split(' ')),isM=e=>!NM.has(e),rad=e=>(EL[e]||[1.4])[0],col=e=>(EL[e]||[0,0xd9a441])[1],hc=i=>`hsl(${(.9-.11*i)*360} 65% 55%)`;
+const S={step:0,fam:0,term:0,mode:0,off:0,habit:0,tol:.45,Ec:1.6,Ep:1,w:1,Rl:12};
+
+/* ---------- CIF parsing ---------- */
+const tok=l=>{const r=[];l.replace(/'([^']*)'|"([^"]*)"|(\S+)/g,(m,a,b,c)=>r.push(a??b??c));return r};
+function sop(c){const r=[0,0,0,0];(c.match(/[+-]?[^+-]+/g)||[]).forEach(t=>{const s=t[0]=='-'?-1:1;t=t.replace(/^[+-]/,'');const m=t.match(/^(?:(\d+(?:\.\d+)?)\*?)?([xyz])$/);if(m)r['xyz'.indexOf(m[2])]+=s*(m[1]?+m[1]:1);else{const[a,b]=t.split('/');r[3]+=s*(+a/(b?+b:1))}});return r}
+function parse(txt){const L=txt.split(/\r?\n/),D={},LP=[];let i=0;
+ while(i<L.length){const l=L[i].trim();if(!l||l[0]=='#'){i++;continue}
+  if(l=='loop_'){i++;const h=[],rows=[];let cur=[];while(i<L.length&&L[i].trim()[0]=='_')h.push(L[i++].trim().toLowerCase());
+   for(;i<L.length;i++){const s=L[i].trim();if(s[0]=='_'||s=='loop_'||s.startsWith('data_'))break;if(s&&s[0]!='#'&&s[0]!=';'){cur.push(...tok(s));while(h.length&&cur.length>=h.length)rows.push(cur.splice(0,h.length))}}
+   LP.push({h,rows});continue}
+  if(l[0]=='_'){const t=tok(l);D[t[0].toLowerCase()]=t.length>1?t[1]:tok(L[++i]||'')[0]}i++}
+ const cell=['a','b','c'].map(x=>parseFloat(D['_cell_length_'+x])).concat(['alpha','beta','gamma'].map(x=>parseFloat(D['_cell_angle_'+x])));
+ if(cell.some(isNaN))throw Error('No unit cell found in this CIF.');
+ const lp=k=>LP.find(p=>p.h.includes(k)),ol=lp('_symmetry_equiv_pos_as_xyz')||lp('_space_group_symop_operation_xyz');
+ const ex=ol?ol.rows.map(r=>r[ol.h.findIndex(x=>x.endsWith('xyz'))]):['x,y,z'];
+ const ops=ex.map(s=>{const fs=s.toLowerCase().replace(/\s/g,'').split(',').map(sop);return{f:p=>fs.map(q=>q[0]*p[0]+q[1]*p[1]+q[2]*p[2]+q[3]),R:fs.map(q=>q.slice(0,3))}});
+ const al=lp('_atom_site_fract_x');if(!al)throw Error('No atom_site loop found.');const ix=k=>al.h.indexOf(k),ty=ix('_atom_site_type_symbol'),lb=ix('_atom_site_label'),oc=ix('_atom_site_occupancy');
+ const asym=al.rows.map(r=>({el:((r[ty>=0?ty:lb]||'').match(/[A-Z][a-z]?/)||[''])[0],f:['x','y','z'].map(a=>parseFloat(r[ix('_atom_site_fract_'+a)])),occ:oc>=0?parseFloat(r[oc]):1})).filter(a=>a.el&&!(a.occ<.5)&&a.f.every(v=>!isNaN(v)));
+ const q=Math.PI/180,[a,b,c]=cell,[al_,be,ga]=cell.slice(3).map(x=>x*q),cg=Math.cos(ga),cb=Math.cos(be),cy=(Math.cos(al_)-cb*cg)/Math.sin(ga);
+ return{cell,ops,asym,sg:D['_symmetry_space_group_name_h-m']||D['_space_group_name_h-m_alt']||'P1',A:[[a,0,0],[b*cg,b*Math.sin(ga),0],[c*cb,c*cy,c*Math.sqrt(Math.max(0,1-cb*cb-cy*cy))]]}}
+
+/* ---------- pipeline ---------- */
+function expand(){const at=[];S.ops.forEach((o,k)=>S.asym.forEach(a=>{const f=o.f(a.f).map(x=>x-Math.floor(x+1e-9));
+ if(!at.some(b=>b.el==a.el&&len(cart(f.map((x,i)=>{const d=x-b.f[i];return d-Math.round(d)}),S.A))<.3))at.push({el:a.el,f,k})}));S.atoms=at}
+function chem(){const A=S.A,at=S.atoms,n=at.length,M=at.map(a=>isM(a.el)),P=at.map(a=>cart(a.f,A)),sh=[],bd=[];
+ for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)sh.push([[x,y,z],cart([x,y,z],A)]);
+ for(let i=0;i<n;i++)for(let j=i;j<n;j++){const ei=at[i].el,ej=at[j].el;if(ei=='H'&&ej=='H'||M[i]&&ej=='H'||M[j]&&ei=='H')continue;const cut=rad(ei)+rad(ej)+S.tol;
+  for(const[o,v]of sh){if(i==j&&(o[0]<0||o[0]==0&&(o[1]<0||o[1]==0&&o[2]<=0)))continue;const dx=P[j][0]+v[0]-P[i][0];if(dx>cut||dx<-cut)continue;const dy=P[j][1]+v[1]-P[i][1],dz=P[j][2]+v[2]-P[i][2],d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d>.4&&d<cut)bd.push({i,j,o,d})}}
+ const hv=Array(n).fill(0);bd.forEach(b=>{if(!M[b.i]&&!M[b.j]&&at[b.i].el!='H'&&at[b.j].el!='H')hv[b.i]=hv[b.j]=1});
+ bd.forEach(b=>b.ml=M[b.i]!=M[b.j]&&!!hv[M[b.i]?b.j:b.i]);
+ const adj=at.map(()=>[]);bd.forEach(b=>{if(!b.ml){adj[b.i].push([b.j,b.o]);adj[b.j].push([b.i,b.o.map(x=>-x)])}});
+ const blk=Array(n).fill(-1),sf=Array(n),B=[];
+ for(let s=0;s<n;s++)if(blk[s]<0){const id=B.length,b={at:[],rod:0,seg:[]},st=[s];B.push(b);blk[s]=id;sf[s]=[0,0,0];
+  while(st.length){const u=st.pop();b.at.push(u);adj[u].forEach(([v,o])=>{const sv=sf[u].map((x,k)=>x+o[k]);if(blk[v]<0){blk[v]=id;sf[v]=sv;st.push(v)}else if(sv.some((x,k)=>x!=sf[v][k]))b.rod=1})}}
+ const fc=(u,o=[0,0,0])=>cart(at[u].f.map((x,k)=>x+sf[u][k]+o[k]),A);
+ B.forEach((b,id)=>{b.a=b.at.map(u=>({el:at[u].el,p:fc(u)}));b.c=sc(b.a.reduce((s,a)=>add(s,a.p),[0,0,0]),1/b.a.length);const m=b.a.find(a=>isM(a.el));b.M=!!m;b.col=m?col(m.el):new THREE.Color().setHSL((id*.137)%1,.6,.62).getHex()});
+ bd.forEach(b=>{if(!b.ml)B[blk[b.i]].seg.push([fc(b.i),cart(at[b.j].f.map((x,k)=>x+b.o[k]+sf[b.i][k]),A)])});
+ S.B=B;S.bd=bd;S.ml=bd.filter(b=>b.ml).map(b=>{const D=[0,1,2].map(k=>b.o[k]+sf[b.i][k]-sf[b.j][k]);return{bi:blk[b.i],bj:blk[b.j],D,Dc:cart(D,A),pa:fc(b.i),pb:cart(at[b.j].f.map((x,k)=>x+b.o[k]+sf[b.i][k]),A),iM:M[b.i]}})}
+function fams(){const M=2,seen=new Set,F=[],Ri=S.ops.map(o=>inv3(o.R));
+ for(let h=-M;h<=M;h++)for(let k=-M;k<=M;k++)for(let l=-M;l<=M;l++){if(!h&&!k&&!l||gcd(gcd(Math.abs(h),Math.abs(k)),Math.abs(l))!=1)continue;
+  const o=new Map;o.set([h,k,l]+'',[h,k,l]);o.set([-h,-k,-l]+'',[-h,-k,-l]);
+  Ri.forEach(R=>{const v=[0,1,2].map(j=>Math.round(h*R[0][j]+k*R[1][j]+l*R[2][j])),w=v.map(x=>-x);o.set(v+'',v);o.set(w+'',w)});
+  const key=[...o.keys()].sort()[0];if(seen.has(key))continue;seen.add(key);
+  const orb=[...o.values()],rep=orb.slice().sort((a,b)=>b[0]+b[1]+b[2]-a[0]-a[1]-a[2]||b[0]-a[0]||b[1]-a[1])[0],g=[0,1,2].map(i=>dot(rep,S.Ai[i]));
+  F.push({h:rep,orb,d:1/len(g),n:sc(g,1/len(g))})}
+ F.sort((a,b)=>b.d-a.d);S.F=F.slice(0,8)}
+function slab(f,s,light){const n=f.n,Th=f.m*f.d,r=S.r,out={ins:[],cuts:[],Th,s},win=t=>t>=s&&t<s+Th,pj=p=>{const t=dot(n,p);return[t,len(sub(p,sc(n,t)))]},Ts=[];
+ for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++)Ts.push([x,y,z,cart([x,y,z],S.A)]);
+ if(!light)S.B.forEach((b,bi)=>Ts.forEach(T=>{const[t,q]=pj(add(b.c,T[3]));if(win(t)&&q<S.Rl)out.ins.push({bi,T})}));
+ S.ml.forEach(m=>Ts.forEach(T=>{const pa=add(S.B[m.bi].c,T[3]),pb=add(add(S.B[m.bj].c,m.Dc),T[3]),[ta,ra]=pj(pa),[tb,rb]=pj(pb),ia=win(ta),ib=win(tb);
+  if(ia&&ra<S.Rl&&!ib)out.cuts.push({m,T,k:0});else if(ib&&rb<S.Rl&&!ia)out.cuts.push({m,T,k:1})}));return out}
+function terms(){S.F.forEach(f=>{const n=f.n,d=f.d;f.m=Math.max(1,Math.ceil(15/d));const u=S.B.map(b=>((dot(n,b.c)%d)+d)%d).sort((a,b)=>a-b),L=[];
+ u.forEach(x=>{if(!L.length||x-L[L.length-1]>.3)L.push(x)});if(L.length>1&&L[0]+d-L[L.length-1]<=.3)L.pop();
+ let G=L.map((a,k)=>({a,b:k+1<L.length?L[k+1]:L[0]+d}));G=G.sort((x,y)=>y.b-y.a-(x.b-x.a)).slice(0,8);
+ f.T=G.map(g=>{const s=((g.a+g.b)/2)%d;return{s,gap:g.b-g.a,nc:slab(f,s,1).cuts.length}})})}
+const A2=()=>Math.PI*S.Rl**2,gam=t=>{const net=S.Ec-S.Ep;return t.nc&&net>0?t.nc*net/(2*A2())*16.02:null};
+const fam=()=>S.F[S.fam],best=f=>{let b=0,v=1e9;f.T.forEach((t,i)=>{if(t.nc&&t.nc<v){v=t.nc;b=i}});return b};
+function SD(){const f=fam(),t=f&&f.T[S.term];if(!t)return null;const s=slab(f,t.s),at=[],bd=[],caps=[],ex=[],set=new Set(s.ins.map(x=>x.bi+'|'+x.T.slice(0,3)));
+ s.ins.forEach(({bi,T})=>{const b=S.B[bi];b.a.forEach(a=>at.push({el:a.el,p:add(a.p,T[3]),r:rad(a.el)*.4+.08,c:col(a.el)}));b.seg.forEach(([p,q])=>bd.push({a:add(p,T[3]),b:add(q,T[3]),r:.1,c:0x7a8299}));
+  S.ml.forEach(m=>{if(m.bi==bi&&set.has(m.bj+'|'+add(m.D,T.slice(0,3))))bd.push({a:add(m.pa,T[3]),b:add(m.pb,T[3]),r:.07,c:0xffc247})})});
+ let nOH=0,nH=0;s.cuts.forEach(({m,T,k})=>{const P=add(k?m.pb:m.pa,T[3]),Q=add(k?m.pa:m.pb,T[3]),u=sc(sub(Q,P),1/len(sub(Q,P))),metal=k?!m.iM:m.iM;
+  if(metal){nOH++;const O=add(P,sc(u,2));caps.push({el:'O',p:O},{el:'H',p:add(O,sc(u,.98))});bd.push({a:P,b:O,r:.08,c:0x35e0c2})}else{nH++;caps.push({el:'H',p:add(P,sc(u,.98))})}
+  bd.push({a:P,b:add(P,sc(u,1.1)),r:.09,c:0xff4d7e,cut:1})});
+ return{s,at,bd,caps,nOH,nH,t,f}}
+function hull(P){const V=[],N=P.length;for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)for(let k=j+1;k<N;k++){const c=crs(P[j].n,P[k].n),det=dot(P[i].n,c);if(Math.abs(det)<1e-6)continue;
+ const x=sc(add(add(sc(c,P[i].h),sc(crs(P[k].n,P[i].n),P[j].h)),sc(crs(P[i].n,P[j].n),P[k].h)),1/det);if(P.every(p=>dot(p.n,x)<=p.h+1e-4))V.push(x)}return V}
+function wmesh(w){const F=S.F,dm=F[0].d,P=[],gs=F.map(f=>{const t=f.T.map(gam).filter(x=>x!=null);return t.length?Math.min(...t):null}),gm=Math.min(...gs.filter(x=>x!=null));
+ F.forEach((f,i)=>{const hb=dm/f.d,hg=gs[i]!=null?gs[i]/gm:hb,h=8*((1-w)*hb+w*hg);f.orb.forEach(o=>{const g=[0,1,2].map(k=>dot(o,S.Ai[k]));P.push({n:sc(g,1/len(g)),h,i})})});
+ const V=hull(P);if(V.length<4)return null;const pos=[],cl=[],ar=F.map(()=>0),uv=new Set;let nf=0;V.forEach(v=>uv.add(v.map(x=>x.toFixed(2))+''));
+ P.forEach(p=>{const m=new Map;V.forEach(v=>{if(Math.abs(dot(p.n,v)-p.h)<1e-3)m.set(v.map(x=>x.toFixed(3))+'',v)});const vs=[...m.values()];if(vs.length<3)return;nf++;
+  const c=sc(vs.reduce((s,v)=>add(s,v),[0,0,0]),1/vs.length),a=Math.abs(p.n[0])<.9?[1,0,0]:[0,1,0],u=crs(p.n,a),uu=sc(u,1/len(u)),ww=crs(p.n,uu);
+  vs.sort((x,y)=>Math.atan2(dot(sub(x,c),ww),dot(sub(x,c),uu))-Math.atan2(dot(sub(y,c),ww),dot(sub(y,c),uu)));const col=new THREE.Color().setHSL(.9-.11*p.i,.65,.55);
+  for(let k=1;k<vs.length-1;k++){[vs[0],vs[k],vs[k+1]].forEach(v=>{pos.push(...v);cl.push(col.r,col.g,col.b)});ar[p.i]+=len(crs(sub(vs[k],vs[0]),sub(vs[k+1],vs[0])))/2}});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.computeVertexNormals();
+ const tot=ar.reduce((a,b)=>a+b,0)||1,m=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.18,metalness:.1,clearcoat:1,side:THREE.DoubleSide,transparent:true,opacity:.93})),e=new THREE.LineSegments(new THREE.EdgesGeometry(g,15),new THREE.LineBasicMaterial({color:0x10131c}));
+ return{g:[m,e],fr:ar.map(a=>a/tot),nf,nv:uv.size,gs}}
+
+/* ---------- 3D ---------- */
+const rn=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:true,alpha:true});rn.toneMapping=THREE.ACESFilmicToneMapping;rn.outputEncoding=THREE.sRGBEncoding;rn.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc3=new THREE.Scene,cam=new THREE.PerspectiveCamera(38,1,.1,3000),G=new THREE.Group,W=new THREE.Group;sc3.add(G);G.add(W);G.rotation.x=.35;cam.position.z=60;
+const es=new THREE.Scene;es.add(new THREE.Mesh(new THREE.BoxGeometry(40,40,40),new THREE.MeshBasicMaterial({color:0x1a2030,side:THREE.BackSide})));
+[[0,18,0,0xffffff],[-18,3,5,0x6fd0ff],[18,0,-5,0xff7ab0]].forEach(([x,y,z,c])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(14,2,14),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(5)}));m.position.set(x,y,z);es.add(m)});
+sc3.environment=new THREE.PMREMGenerator(rn).fromScene(es).texture;const dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(10,20,15);sc3.add(dl,new THREE.AmbientLight(0xffffff,.25));
+const gS=new THREE.SphereGeometry(1,24,16),gC=new THREE.CylinderGeometry(1,1,1,8,1),gQ=new THREE.PlaneGeometry(1,1),mA=new THREE.MeshPhysicalMaterial({roughness:.26,metalness:.15,clearcoat:1,clearcoatRoughness:.2}),mB=new THREE.MeshStandardMaterial({roughness:.4,metalness:.3});
+let tgt=60,drag=0;
+function put(at,bd,ex,v){while(W.children.length){const o=W.children.pop();if(o.geometry&&![gS,gC,gQ].includes(o.geometry))o.geometry.dispose()}
+ const o=new THREE.Object3D,c=new THREE.Color,Y=new THREE.Vector3(0,1,0);
+ if(at.length){const m=new THREE.InstancedMesh(gS,mA,at.length);at.forEach((a,i)=>{o.position.set(...a.p);o.scale.setScalar(a.r);o.quaternion.identity();o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.set(a.c))});W.add(m)}
+ if(bd.length){const m=new THREE.InstancedMesh(gC,mB,bd.length);bd.forEach((b,i)=>{const a=new THREE.Vector3(...b.a),z=new THREE.Vector3(...b.b),d=z.clone().sub(a),l=d.length()||1e-3;o.position.copy(a).add(z).multiplyScalar(.5);o.quaternion.setFromUnitVectors(Y,d.divideScalar(l));o.scale.set(b.r,l,b.r);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.set(b.c))});W.add(m)}
+ (ex||[]).forEach(e=>W.add(e));W.position.set(...sc(v.c,-1));tgt=v.e*1.9+10}
+function cellBox(){const c=[],p=[];for(let i=0;i<8;i++)c.push(cart([i&1,i>>1&1,i>>2&1],S.A));[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b])=>p.push(new THREE.Vector3(...c[a]),new THREE.Vector3(...c[b])));return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0x35e0c2}))}
+function plane(n,p,size,color,op){const m=new THREE.Mesh(gQ,new THREE.MeshBasicMaterial({color,transparent:true,opacity:op,side:THREE.DoubleSide,depthWrite:false}));m.scale.set(size,size,1);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...n));m.position.set(...p);return m}
+(function loop(){requestAnimationFrame(loop);if(!drag)G.rotation.y+=.0025;cam.position.z+=(tgt-cam.position.z)*.08;rn.render(sc3,cam)})();
+const cv=$('#cv');cv.onpointerdown=e=>{drag=1;cv.setPointerCapture(e.pointerId)};cv.onpointerup=()=>drag=0;cv.onpointermove=e=>{if(drag){G.rotation.y+=e.movementX*.008;G.rotation.x+=e.movementY*.008}};cv.onwheel=e=>{e.preventDefault();tgt=Math.max(8,tgt*(1+e.deltaY*.001))};
+const rs=()=>{const e=$('#st');rn.setSize(e.clientWidth,e.clientHeight,false);cam.aspect=e.clientWidth/e.clientHeight;cam.updateProjectionMatrix()};new ResizeObserver(rs).observe($('#st'));
+
+/* ---------- UI ---------- */
+const rng=(l,k,a,b,s,ch)=>`<label>${l}: <b>${S[k]}</b><input type="range" min="${a}" max="${b}" step="${s}" value="${S[k]}" on${ch?'change':'input'}="this.previousElementSibling.textContent=this.value;U('${k}',this.value,${ch?1:0})"></label>`;
+const chips=()=>S.F.map((f,i)=>`<button class="${i==S.fam?'on':''}" onclick="sel(${i})">{${hk(f.h)}}</button>`).join(''),
+ rows=()=>{const dm=S.F[0].d;return S.F.map((f,i)=>`<div class="row ${i==S.fam?'on':''}" onclick="sel(${i})"><span>{${hk(f.h)}}</span><i style="width:${f.d/dm*100}%"></i><em>${f2(f.d)} Å ×${f.orb.length}</em></div>`).join('')},
+ sel=i=>{S.fam=i;S.term=best(fam());go(1)},U=(k,v,full)=>{S[k]=+v;if(k=='tol'){chem();terms();S.term=best(fam())}go(full)},
+ tsl=()=>rng('Termination (cut position)','term',0,fam().T.length-1,1),
+ nodeN=()=>S.B.filter(b=>b.M).length,warn=()=>S.ml.length?'':'<br><b style="color:var(--a)">No metal–ligand bonds found: γ is undefined for this file.</b>';
+const slabView=d=>{const f=d.f,n=f.n,ex=[plane(n,sc(n,d.s.s),S.Rl*2.4,0xff4d7e,.1),plane(n,sc(n,d.s.s+d.s.Th),S.Rl*2.4,0xff4d7e,.1)];put(d.at.concat(S.step>3?d.caps.map(c=>({p:c.p,r:c.el=='H'?.22:.42,c:col(c.el)})):[]),d.bd.filter(b=>S.step>3?!b.cut:true),ex,{c:sc(n,d.s.s+d.s.Th/2),e:Math.max(d.s.Th,S.Rl*2)})};
+const ST=[
+{t:'Standardize & symmetry',c:()=>rng('Symmetry ops applied','k',1,S.ops.length,1),r(){const v=S.atoms.filter(a=>a.k<S.k);put(v.map(a=>({p:cart(a.f,S.A),r:rad(a.el)*.45+.1,c:col(a.el)})),[],[cellBox()],{c:cart([.5,.5,.5],S.A),e:S.diag});
+ return{i:`${S.name}<br>${S.asym.length} asymmetric-unit atoms · ${S.ops.length} symmetry ops · ${S.sg}`,p:'Parse CIF loops → x’ = Rx + t for each op → wrap to [0,1) → merge sites closer than 0.3 Å (spglib and guest removal are not in this browser build).',o:`${S.atoms.length} atoms per cell (${v.length} shown)<br>a, b, c = ${S.cell.slice(0,3).map(f2).join(', ')} Å<br>α, β, γ = ${S.cell.slice(3).map(x=>x.toFixed(1)).join(', ')}°<br>V = ${S.vol.toFixed(0)} Å³`}}},
+{t:'Building-block graph',c:()=>rng('Bond tolerance (Å)','tol',.1,.9,.05,1)+`<button onclick="S.mode^=1;go(0)">Colour: ${S.mode?'element':'block'}</button>`,r(){const ins=[],at=[],bd=[],byB={};
+ S.B.forEach((b,bi)=>{for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){const T=[x,y,z],q=[0,1,2].map(k=>b.c[0]*S.Ai[0][k]+b.c[1]*S.Ai[1][k]+b.c[2]*S.Ai[2][k]+T[k]);if(q.every(v=>v>-.25&&v<1.25)){ins.push({bi,T});(byB[bi]=byB[bi]||[]).push(T)}}});
+ ins.forEach(({bi,T})=>{const b=S.B[bi],o=cart(T,S.A);b.a.forEach(a=>at.push({p:add(a.p,o),r:rad(a.el)*.4+.08,c:S.mode?col(a.el):b.col}));b.seg.forEach(([p,q])=>bd.push({a:add(p,o),b:add(q,o),r:.1,c:S.mode?0x7a8299:b.col}))});
+ S.ml.forEach(m=>(byB[m.bi]||[]).forEach(T=>{const o=cart(T,S.A);bd.push({a:add(m.pa,o),b:add(m.pb,o),r:.07,c:0xffc247})}));put(at,bd,[cellBox()],{c:cart([.5,.5,.5],S.A),e:S.diag});
+ return{i:`${S.atoms.length} atoms · bond cutoff = r<sub>cov,i</sub> + r<sub>cov,j</sub> + ${S.tol} Å over 27 lattice images`,p:'Classify bonds: organic, metal–metal/oxo (node-internal) or metal–ligand (ML: metal to a donor that carries an organic neighbour). Connected components without ML edges are the blocks. Amber = ML bonds, the only bonds a cut may break.',o:`${S.B.length} blocks = ${nodeN()} nodes + ${S.B.length-nodeN()} linkers<br>${S.ml.length} ML bonds per cell · ${S.bd.length} bonds total<br>${S.B.filter(b=>b.rod).length} periodic rod(s) flagged${warn()}`}}},
+{t:'BFDH face families',c:()=>chips()+rng('Plane offset (d)','off',0,1,.05)+`<button onclick="S.habit^=1;go(0)">${S.habit?'Show planes':'Show BFDH habit'}</button>`,r(){const f=fam(),n=f.n,C=cart([.5,.5,.5],S.A),tc=dot(n,C),ex=[cellBox()];let w=null;
+ if(S.habit){w=wmesh(0);if(w)put([],[],w.g,{c:[0,0,0],e:24})}
+ if(!w){let c=0;for(let m=Math.ceil((tc-S.diag/2)/f.d-S.off);m<=Math.floor((tc+S.diag/2)/f.d-S.off)&&c++<60;m++)ex.push(plane(n,add(C,sc(n,(m+S.off)*f.d-tc)),S.diag*1.2,0x35e0c2,.16));
+  put(S.atoms.map(a=>({p:cart(a.f,S.A),r:rad(a.el)*.35,c:col(a.el)})),[],ex,{c:C,e:S.diag})}
+ return{i:`Lattice + ${S.ops.length} symmetry ops. Enumerate h,k,l ∈ [−2,2], gcd = 1.`,p:'Orbit h’ = hR⁻¹ (+ inversion) groups equivalent planes. d<sub>hkl</sub> = 1/|h·B|. BFDH: larger d grows slower, so the face sits closer to the centre (distance ∝ 1/d).',o:`Top ${S.F.length} families (click to select)${rows()}<br>Selected {${hk(f.h)}}: d = ${f2(f.d)} Å, ${f.orb.length} planes${w?`<br>BFDH habit: ${w.nf} faces, ${w.nv} vertices`:''}`}}},
+{t:'Block-intact slabs',c:()=>chips()+tsl(),r(){const d=SD();if(!d)return{i:'–',p:'–',o:'No slab: no block layers found.'};slabView(d);const f=d.f,nc=d.s.cuts.length;
+ return{i:`Face {${hk(f.h)}}, normal n̂, ${S.B.length} blocks. Slab = ${f.m}·d = ${f2(d.s.Th)} Å (whole periods), disc radius ${S.Rl} Å.`,p:'Project block centroids on n̂, merge layers within 0.3 Å; each gap between layers is one termination. Keep blocks inside the window; count ML bonds that leave it (red).',o:`Termination ${S.term+1}/${f.T.length} · layer gap ${f2(d.t.gap)} Å<br>${d.s.ins.length} blocks · ${d.at.length} atoms<br>${nc} broken ML bonds · ${f2(nc/(2*A2())*100)} per nm² of surface<br>Whole formula units: yes (window = m·d)`}}},
+{t:'Surface healing (H₂O cap)',c:()=>chips()+tsl(),r(){const d=SD();if(!d)return{i:'–',p:'–',o:'–'};slabView(d);
+ return{i:`${d.s.cuts.length} broken ML bonds from step 4.`,p:'Heterolytic H₂O split per cut bond: OH on the exposed metal (2.0 Å), H on the exposed donor (0.98 Å). Direction here is the broken-bond axis; the full pipeline searches a Fibonacci sphere for maximum clearance.',o:`${d.nOH} OH caps on metals, ${d.nH} H caps on donors<br>n<sub>w</sub> = ${(d.nOH+d.nH)/2} water equivalents<br>Slab + caps: ${d.at.length+d.caps.length} atoms`}}},
+{t:'Surface energy γ',c:()=>chips()+tsl()+rng('Cut cost E (eV/bond)','Ec',.8,3,.1)+rng('Cap recovery (eV/bond)','Ep',0,2.5,.1),r(){const d=SD();if(!d)return{i:'–',p:'–',o:'–'};slabView(d);const f=d.f,g=gam(d.t),net=S.Ec-S.Ep,mx=Math.max(...f.T.map(t=>gam(t)||0),1e-9);
+ const fb=S.F.map((x,i)=>{const v=x.T.map(gam).filter(a=>a!=null);return[i,v.length?Math.min(...v):null]});
+ return{i:`Slab + caps, ${d.s.cuts.length} cut bonds, A = ${f2(A2())} Å².`,p:`γ = (E<sub>slab</sub> − N·E<sub>bulk</sub> − n<sub>w</sub>·E<sub>H₂O</sub>) / 2A × 16.02.<br><b style="color:var(--a)">Honest note:</b> CHGNet cannot run in a browser. Here E<sub>slab</sub> − N·E<sub>bulk</sub> − n<sub>w</sub>E<sub>H₂O</sub> ≈ n<sub>cut</sub>·(E − E<sub>cap</sub>), a broken-bond surrogate. Only ratios matter for shape; absolute values are not CHGNet values.<pre>from chgnet.model import StructOptimizer\n# relax slab, bulk, H2O → E_slab, E_bulk, E_w\n# γ = (E_slab − N·E_bulk − n_w·E_w)/(2A)</pre>`,o:`Selected: ${g==null?'undefined':f2(g)+' J/m²'} (${d.s.cuts.length} × ${f2(net)} eV / ${f2(2*A2())} Å²)<br>γ per termination${f.T.map((t,i)=>{const v=gam(t);return`<div class="row ${i==S.term?'on':''}"><span>T${i+1}</span><i style="width:${v?v/mx*100:0}%"></i><em>${v==null?'–':f2(v)}</em></div>`}).join('')}<br>Lowest γ per family${fb.map(([i,v])=>`<div class="row"><span style="color:${hc(i)}">{${hk(S.F[i].h)}}</span><i style="width:${v?v/Math.max(...fb.map(x=>x[1]||0))*100:0}%"></i><em>${v==null?'–':f2(v)}</em></div>`).join('')}`}}},
+{t:'Wulff construction',c:()=>rng('BFDH (0) ↔ γ-Wulff (1)','w',0,1,.05),r(){const w=wmesh(S.w);if(!w)return{i:'–',p:'–',o:'Faces do not enclose a finite volume. Increase the face set or check the CIF.'};put([],[],w.g,{c:[0,0,0],e:24});
+ const ix=w.gs.map((v,i)=>v==null?-1:i).filter(i=>i>=0),rk=a=>a.map(x=>a.filter(y=>y<x).length),x=rk(ix.map(i=>1/S.F[i].d)),y=rk(ix.map(i=>w.gs[i])),n=ix.length,rho=n<3?NaN:1-6*x.reduce((s,v,i)=>s+(v-y[i])**2,0)/(n*(n*n-1));
+ return{i:'Lowest γ per family (or 1/d for BFDH), expanded over each family’s symmetry-equivalent planes.',p:'Minimise Σγ<sub>i</sub>A<sub>i</sub> at fixed V ⇒ polytope {x : n̂<sub>i</sub>·x ≤ h<sub>i</sub>}. Vertices from plane triples, faces ordered and triangulated. The slider blends BFDH and γ distances.',o:`${w.nf} faces, ${w.nv} vertices${S.F.map((f,i)=>`<div class="row"><span style="color:${hc(i)}">● {${hk(f.h)}}</span><i style="width:${w.fr[i]*100}%"></i><em>${(w.fr[i]*100).toFixed(1)}%</em></div>`).join('')}Spearman ρ (1/d vs γ): ${isNaN(rho)?'n/a':f2(rho)}<br>Conditions model (steps 9–11) is not part of this page.`}}}];
+function go(full){const L=S.bm?BT:ST;if(!S.bm&&!S.atoms.length){$('#ctl').innerHTML='';$('#in').innerHTML='<h3>Needs atoms</h3><section>This preset has no atom list. Upload a CIF or press Demo CIF to run the CHGNet pipeline.</section>';return}const s=L[S.step];if(full){$('#ctl').innerHTML=s.c();[...$('#nv').children].forEach((b,i)=>b.classList.toggle('on',i==S.step))}
+ const x=s.r();$('#in').innerHTML=`<h3>${S.step+1}. ${s.t}</h3>`+['Input','Process','Output'].map((h,j)=>`<section><h4>${h}</h4>${x['ipo'[j]]}</section>`).join('')}
+function load(txt,name){try{Object.assign(S,parse(txt),{name,fam:0,term:0,step:S.step});S.k=S.ops.length;S.Ai=inv3(S.A);S.vol=Math.abs(dot(S.A[0],crs(S.A[1],S.A[2])));S.diag=len(add(add(S.A[0],S.A[1]),S.A[2]));S.r=Math.min(3,Math.max(1,Math.ceil(28/Math.min(...S.A.map(len)))));
+ expand();chem();fams();terms();S.term=best(S.F[0]);an();$('#fn').textContent=name;$('#msg').hidden=1;go(1)}catch(e){$('#msg').hidden=0;$('#msg').textContent='Could not process this file: '+e.message}}
+const demo=()=>{const ops=[];['x,y,z','z,x,y','y,z,x'].forEach(p=>{const c=p.split(',');for(let m=0;m<8;m++)ops.push(`'${c.map((v,i)=>(m>>i&1?'-':'')+v).join(',')}'`)});
+ return`data_demo\n_symmetry_space_group_name_H-M 'P m -3'\n_cell_length_a 12\n_cell_length_b 12\n_cell_length_c 12\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\nloop_\n_symmetry_equiv_pos_as_xyz\n${ops.join('\n')}\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nZn1 Zn 0 0 0\nO1 O 0.17 0 0\nC1 C 0.28 0 0\nC2 C 0.39 0 0\nC3 C 0.5 0 0\n`};
+
+const rd=f=>{const r=new FileReader;r.onload=()=>load(r.result,f.name);r.readAsText(f)};
+$('#f').onchange=e=>e.target.files[0]&&rd(e.target.files[0]);$('#dm').onclick=()=>load(demo(),'demo: simplified pcu Zn–polyyne net');
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();e.dataTransfer.files[0]&&rd(e.dataTransfer.files[0])});
+let tm=0;$('#run').onclick=()=>{if(!S.atoms)return;if(tm){clearInterval(tm);tm=0;return}S.step=0;go(1);tm=setInterval(()=>{if(S.step>=(S.bm?BT:ST).length-1){clearInterval(tm);tm=0;return}S.step++;go(1)},3500)};
+/* ===== Parts A/B: BFDH from first principles ===== */
+const Zs={H:1,C:6,N:7,O:8,F:9,Mg:12,Al:13,Si:14,P:15,S:16,Cl:17,Ti:22,V:23,Cr:24,Mn:25,Fe:26,Co:27,Ni:28,Cu:29,Zn:30,Zr:40,Cd:48};
+const det=W=>W[0][0]*(W[1][1]*W[2][2]-W[1][2]*W[2][1])-W[0][1]*(W[1][0]*W[2][2]-W[1][2]*W[2][0])+W[0][2]*(W[1][0]*W[2][1]-W[1][1]*W[2][0]),ap=(W,f)=>[0,1,2].map(i=>W[i][0]*f[0]+W[i][1]*f[1]+W[i][2]*f[2]);
+const tb=(h,r,hi)=>'<table><tr>'+h.map(x=>`<th>${x}</th>`).join('')+'</tr>'+r.map((q,i)=>`<tr class="${i===hi?'hi':''}">`+q.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>',g1=s=>`<b style="color:var(--b)">${s}</b>`,r1=s=>`<b style="color:var(--a)">${s}</b>`;
+const sg=x=>x<0?'−'+(-x):''+x,L=h=>'('+h.map(sg).join(' ')+')',L4=h=>S.hex?' = ('+[h[0],h[1],-(h[0]+h[1]),h[2]].map(sg).join(' ')+')':'',ab=h=>h.map(Math.abs).sort().join();
+const tl=W=>{const d=det(W),t=W[0][0]+W[1][1]+W[2][2];return(d>0?{3:'1',[-1]:'2',0:'3',1:'4',2:'6'}:{[-3]:'−1',1:'m',0:'−3',[-1]:'−4',[-2]:'−6'})[t]||'?'};
+function lat(c){const q=Math.PI/180,[a,b,cc]=c,[al,be,ga]=c.slice(3).map(x=>x*q),cg=Math.cos(ga),cb=Math.cos(be),cy=(Math.cos(al)-cb*cg)/Math.sin(ga);return[[a,0,0],[b*cg,b*Math.sin(ga),0],[cc*cb,cc*cy,cc*Math.sqrt(Math.max(0,1-cb*cb-cy*cy))]]}
+function has(el,x,y,z){const A=S.A;for(const b of S.atoms){if(b.el!=el)continue;let u=x-b.f[0],v=y-b.f[1],w=z-b.f[2];u-=Math.round(u);v-=Math.round(v);w-=Math.round(w);const X=u*A[0][0]+v*A[1][0]+w*A[2][0],Y=u*A[0][1]+v*A[1][1]+w*A[2][1],Z=u*A[0][2]+v*A[1][2]+w*A[2][2];if(X*X+Y*Y+Z*Z<.0025)return 1}return 0}
+function Fh(h){let re=0,im=0;for(const a of S.atoms){const p=6.283185307*dot(h,a.f),z=Zs[a.el]||20;re+=z*Math.cos(p);im+=z*Math.sin(p)}return Math.hypot(re,im)}
+const surv=h=>S.atoms.length?Fh(h)>2e-4*S.F0:S.cen.every(t=>{const x=dot(h,t);return Math.abs(x-Math.round(x))<1e-6});
+function srch(){const at=S.atoms,G=S.G,E=[],cnt={};at.forEach(a=>cnt[a.el]=(cnt[a.el]||0)+1);const rf=at.reduce((p,a)=>cnt[a.el]<cnt[p.el]?a:p,at[0]),cands=at.filter(a=>a.el==rf.el),Ws=[];
+ for(let m=0;m<19683;m++){const W=[[0,0,0],[0,0,0],[0,0,0]];let x=m;for(let i=0;i<3;i++)for(let j=0;j<3;j++){W[i][j]=x%3-1;x=(x-x%3)/3}if(Math.abs(det(W))!=1)continue;let ok=1;for(let i=0;i<3&&ok;i++)for(let j=0;j<3;j++){let s=0;for(let k=0;k<3;k++)for(let l=0;l<3;l++)s+=W[k][i]*G[k][l]*W[l][j];if(Math.abs(s-G[i][j])>.01*G[0][0]){ok=0;break}}if(ok)Ws.push(W)}
+ Ws.forEach(W=>{const wr=ap(W,rf.f);cands.forEach(b=>{const t=[0,1,2].map(i=>b.f[i]-wr[i]);let ok=1;for(const a of at){const p=ap(W,a.f);if(!has(a.el,p[0]+t[0],p[1]+t[1],p[2]+t[2])){ok=0;break}}if(ok)E.push({W,t:t.map(x=>{x-=Math.floor(x+1e-6);return Math.abs(x-1)<1e-6?0:x})})})});return E.length?E:[{W:[[1,0,0],[0,1,0],[0,0,1]],t:[0,0,0]}]}
+function bf(){const Ri=S.pgW.map(inv3),seen=new Set,F=[];
+ for(let h=-3;h<4;h++)for(let k=-3;k<4;k++)for(let l=-3;l<4;l++){if(!h&&!k&&!l||gcd(gcd(Math.abs(h),Math.abs(k)),Math.abs(l))!=1)continue;const o=new Map;o.set([h,k,l]+'',[h,k,l]);o.set([-h,-k,-l]+'',[-h,-k,-l]);
+  Ri.forEach(R=>{const v=[0,1,2].map(j=>Math.round(h*R[0][j]+k*R[1][j]+l*R[2][j])),w=v.map(x=>-x);o.set(v+'',v);o.set(w+'',w)});const key=[...o.keys()].sort()[0];if(seen.has(key))continue;seen.add(key);
+  const orb=[...o.values()],rep=orb.slice().sort((a,b)=>b[0]+b[1]+b[2]-a[0]-a[1]-a[2]||b[0]-a[0]||b[1]-a[1])[0],g=[0,1,2].map(i=>dot(rep,S.Ai[i])),d=1/len(g);let n=0;for(let m=1;m<=9;m++)if(surv(rep.map(x=>x*m))){n=m;break}if(!n)continue;F.push({h:rep,orb,d,n,deff:d/n,nrm:sc(g,1/len(g))})}
+ F.sort((a,b)=>b.deff-a.deff);F.forEach((f,i)=>f.i=i);S.All=F;S.Q=F.slice(0,40);S.Q.forEach(f=>f.R=S.Q[0].deff/f.deff)}
+function solve(mu){const Q=S.Q.map(f=>({f,Rm:f.R*((mu&&mu[f.i])||1)})).sort((a,b)=>a.Rm-b.Rm),P=[],log=[];[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(n=>P.push({n,h:14,i:-1}));let V=hull(P);
+ Q.forEach(({f,Rm})=>{const ps=f.orb.map(o=>{const g=[0,1,2].map(k=>dot(o,S.Ai[k]));return{n:sc(g,1/len(g)),h:Rm,i:f.i}}),reach=Math.max(...V.map(v=>Math.max(...ps.map(p=>dot(p.n,v))))),t=reach>Rm+1e-6;if(t){P.push(...ps);V=hull(P)}log.push({f:f.i,t,reach,Rm})});return{P,log}}
+function an(){const[a,b,c,al,be,ga]=S.cell,near=(x,y)=>Math.abs(x-y)<.02*Math.max(x,y);if(S.atoms.length)S.pre=0;S.G=S.A.map(u=>S.A.map(v=>dot(u,v)));S.cub=near(a,b)&&near(b,c)&&[al,be,ga].every(x=>Math.abs(x-90)<.1);S.hex=near(a,b)&&Math.abs(al-90)<.1&&Math.abs(be-90)<.1&&Math.abs(ga-120)<.1;
+ S.F0=S.atoms.reduce((s,x)=>s+(Zs[x.el]||20),0);S.E=S.atoms.length?srch():S.ops.map(o=>({W:o.R,t:o.t.map(x=>{x-=Math.floor(x+1e-6);return Math.abs(x-1)<1e-6?0:x})}));
+ const I=W=>W.every((r,i)=>r.every((x,j)=>x==(i==j?1:0)));S.cen=S.E.filter(e=>I(e.W)).map(e=>e.t);if(!S.cen.length)S.cen=[[0,0,0]];const u=new Map;S.E.forEach(e=>u.set(JSON.stringify(e.W),e.W));S.pgW=[...u.values()];
+ bf();S.sol=solve();S.sel=S.All.slice().sort((x,y)=>y.d-x.d)[0];S.qi=S.sol.log.find(l=>l.t).f;S.ci=0;S.po=S.pgW.length;S.mu=1;S.k9=S.Q.length}
+function eig(M){const p1=M[0][1]**2+M[0][2]**2+M[1][2]**2,q=(M[0][0]+M[1][1]+M[2][2])/3;if(p1<1e-12*q*q)return[M[0][0],M[1][1],M[2][2]].sort((a,b)=>b-a);const p=Math.sqrt(((M[0][0]-q)**2+(M[1][1]-q)**2+(M[2][2]-q)**2+2*p1)/6),B=M.map((r,i)=>r.map((x,j)=>(x-(i==j?q:0))/p)),ph=Math.acos(Math.max(-1,Math.min(1,det(B)/2)))/3,e1=q+2*p*Math.cos(ph),e3=q+2*p*Math.cos(ph+2.0943951);return[e1,3*q-e1-e3,e3]}
+function mesh2(P){const V=hull(P),ps=[],pb=[],cl=[],ar={},ed=new Set,fc=[],M=[[0,0,0],[0,0,0],[0,0,0]];let vol=0,open=0,tot=0;
+ P.forEach(p=>{const m=new Map;V.forEach(v=>{if(Math.abs(dot(p.n,v)-p.h)<1e-3)m.set(v.map(x=>x.toFixed(3))+'',v)});const vs=[...m.values()];if(vs.length<3)return;const c=sc(vs.reduce((s,v)=>add(s,v),[0,0,0]),1/vs.length),a0=Math.abs(p.n[0])<.9?[1,0,0]:[0,1,0],u=crs(p.n,a0),uu=sc(u,1/len(u)),ww=crs(p.n,uu);
+  vs.sort((x,y)=>Math.atan2(dot(sub(x,c),ww),dot(sub(x,c),uu))-Math.atan2(dot(sub(y,c),ww),dot(sub(y,c),uu)));const col=new THREE.Color().setHSL(.9-.11*p.i,.65,.55);let a=0;
+  for(let k=1;k<vs.length-1;k++){const tri=[vs[0],vs[k],vs[k+1]],cr=crs(sub(vs[k],vs[0]),sub(vs[k+1],vs[0]));a+=len(cr)/2;if(p.i<0){tri.forEach(v=>pb.push(...v));continue}tri.forEach(v=>{ps.push(...v);cl.push(col.r,col.g,col.b)});const vt=Math.abs(dot(vs[0],cr))/6,s=add(add(tri[0],tri[1]),tri[2]);vol+=vt;[tri[0],tri[1],tri[2],s].forEach(v=>{for(let i=0;i<3;i++)for(let j=0;j<3;j++)M[i][j]+=vt/20*v[i]*v[j]})}
+  if(p.i<0){if(a>1e-6)open=1;return}ar[p.i]=(ar[p.i]||0)+a;tot+=a;fc.push({nv:vs.length});vs.forEach((v,k)=>{const w=vs[(k+1)%vs.length],x=v.map(t=>t.toFixed(3))+'',y=w.map(t=>t.toFixed(3))+'';ed.add(x<y?x+'|'+y:y+'|'+x)})});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cl,3));g.computeVertexNormals();const o=[];
+ if(ps.length)o.push(new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.18,metalness:.1,clearcoat:1,side:THREE.DoubleSide,transparent:true,opacity:.93})),new THREE.LineSegments(new THREE.EdgesGeometry(g,15),new THREE.LineBasicMaterial({color:0x10131c})));
+ if(pb.length){const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pb,3));o.push(new THREE.Mesh(b,new THREE.MeshBasicMaterial({color:0x6fa0ff,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false})))}
+ const Mn=M.map(r=>r.map(x=>x/(vol||1))),eg=eig(Mn),r0=Mn.map((r,i)=>r.map((x,j)=>x-(i==j?eg[0]:0))),cs=[crs(r0[0],r0[1]),crs(r0[1],r0[2]),crs(r0[0],r0[2])].sort((x,y)=>len(y)-len(x))[0],ax=len(cs)>1e-9?sc(cs,1/len(cs)):[0,0,1],rm=Math.max(...V.map(len));
+ const m=new Map;fc.forEach(f=>m.set(f.nv,(m.get(f.nv)||0)+1));const key=[...m].sort((x,y)=>x[0]-y[0]).map(([k,v])=>k+'x'+v).join(','),nm={'4x6':'cube','3x8':'octahedron','4x6,6x8':'truncated octahedron','3x8,4x6':'cuboctahedron','3x8,8x6':'truncated cube','4x12':'rhombic dodecahedron'}[key]||fc.length+'-faced polyhedron';
+ const hk=V.map(v=>dot(v,ax)),zl=Math.max(...hk)-Math.min(...hk),ba=Math.sqrt(eg[1]/eg[0]),cb=Math.sqrt(Math.max(eg[2],0)/eg[1]);
+ return{g:o,ar,tot,nf:fc.length,nv:new Set(V.map(v=>v.map(x=>x.toFixed(2))+'')).size,ne:ed.size,vol,open,psi:Math.cbrt(Math.PI)*(6*vol)**(2/3)/tot,eg,ax,rm,nm,zl,ba,cb,hab:ba<2/3?(cb<2/3?'lath':'rod'):(cb<2/3?'plate':'compact')}}
+function shape(P,ex){const m=mesh2(P);put([],[],[...m.g,...(ex||[])],{c:[0,0,0],e:m.rm*2+4});return m}
+const pg=()=>{const n=S.pgW.length,inv=S.pgW.some(W=>tl(W)=='−1');return(S.cub?{48:'m−3m',24:'m−3 (or 432, −43m)',12:'23'}:S.hex?(inv?{24:'6/mmm',12:'6/m or −3m',6:'−3'}:{12:'622, 6mm or −6m2',6:'6, 32, 3m or −6',3:'3'}):{})[n]||'order '+n},
+ cenN=()=>{const n=S.cen.length,f=S.cen.find(t=>t.some(x=>x>.01)),m=(a,b,c)=>f&&Math.abs(f[0]-a)<.01&&Math.abs(f[1]-b)<.01&&Math.abs(f[2]-c)<.01;return n==1?'P':n==4?'F':n==3?'R':n==2?(m(.5,.5,.5)?'I':m(.5,.5,0)?'C':m(0,.5,.5)?'A':m(.5,0,.5)?'B':'?'):'?'},
+ rule=()=>({F:'(hkl) survives only if h, k, l are all even or all odd',I:'(hkl) survives only if h + k + l is even',C:'(hkl) survives only if h + k is even',A:'(hkl) survives only if k + l is even',B:'(hkl) survives only if h + l is even',R:'(hkl) survives only if −h + k + l is a multiple of 3 (hexagonal axes)'})[cenN()]||'no centring: every plane passes this test';
+const C0=()=>cart([.5,.5,.5],S.A),V0=()=>({c:C0(),e:S.diag}),atomsAt=()=>S.atoms.map(a=>({p:cart(a.f,S.A),r:rad(a.el)*.4+.1,c:col(a.el)})),corner=()=>[0,1,2,3,4,5,6,7].map(i=>({p:cart([i&1,i>>1&1,i>>2&1],S.A),r:.7,c:0xe9edf8}));
+const C4=[[.5,.5,0],[.5,0,.5],[0,.5,.5],[.5,.5,.5],[2/3,1/3,1/3],[1/3,2/3,2/3],[0,0,.5]],fr3=t=>t.map(x=>x==.5?'½':x>.3&&x<.4?'⅓':x>.6&&x<.7?'⅔':f2(x)).join(', '),
+ sb=i=>{S.sel=S.All[i];go(1)},sq=i=>{S.qi=i;S.mu=1;go(1)},sp=(f,o)=>`<button class="${f?'on':''}" onclick="${o}">`,
+ dch=()=>S.All.map((f,i)=>i).sort((x,y)=>S.All[y].d-S.All[x].d).slice(0,8).map(i=>sp(S.All[i]==S.sel,'sb('+i+')')+'{'+S.All[i].h.map(sg).join(' ')+'}</button>').join('');
+function stack(f,st,color,op){const n=f.nrm,C=C0(),tc=dot(n,C),ex=[];let c=0;for(let m=Math.ceil((tc-S.diag/2)/st);m<=Math.floor((tc+S.diag/2)/st)&&c++<90;m++)ex.push(plane(n,add(C,sc(n,m*st-tc)),S.diag*1.2,color,op));return ex}
+const REF={A:{nf:14,nv:24,ne:36,vol:6.1584,area:17.8564,psi:.9099,sh:[[14.934,77.6],[25.866,22.4]]},B:{sh:[[13.068,77.4],[6.637,22.6]],ba:.479,cb:1,zl:4.12}};
+const BT=[
+{t:'1 Read the file',c:()=>'',r(){put(S.atoms.length?atomsAt():corner(),[],[cellBox()],V0());const el={};S.atoms.forEach(a=>el[a.el]=(el[a.el]||0)+1);
+ return{i:S.atoms.length?`${S.name}: ${S.asym.length} atom lines, ${S.ops.length} symmetry operations listed.`:`${S.name}. Cell and space-group operations only; upload the real CIF for the atom-level checks (steps 4, 5, 7).`,p:'A CIF is plain text. Read the six cell numbers, the symmetry operations and the atom lines. Apply every operation to every atom line, wrap into [0,1) and merge copies closer than 0.3 Å.',o:`a, b, c = ${S.cell.slice(0,3).map(x=>x.toFixed(3)).join(', ')} Å<br>α, β, γ = ${S.cell.slice(3).map(x=>x.toFixed(1)).join(', ')}°<br>${S.atoms.length?S.atoms.length+' atoms in the cell: '+Object.entries(el).map(([k,v])=>v+' '+k).join(', '):'No atom list in this preset.'}`}}},
+{t:'2 Cell to vectors, metric',c:()=>'',r(){const A=S.A;put(S.atoms.length?atomsAt():corner(),A.map((v,i)=>({a:[0,0,0],b:v,r:.25,c:[0xff4d7e,0x35e0c2,0x6fa0ff][i]})),[cellBox()],V0());
+ return{i:'The six cell numbers from step 1.',p:'Put a along x, b in the xy-plane, c above. The metric G is the table of all dot products of the edges; every length and angle, and every later distance, comes from it.',o:`a = (${A[0].map(f2)}) Å<br>b = (${A[1].map(f2)}) Å<br>c = (${A[2].map(f2)}) Å`+tb(['G (Å²)','a','b','c'],S.G.map((r,i)=>['abc'[i],...r.map(x=>Math.abs(x)<1e-6?'0':x.toFixed(3))]))+`V = √det G = ${S.vol.toFixed(1)} Å³`}}},
+{t:'3 Is the cell cubic?',c:()=>'',r(){put(S.atoms.length?atomsAt():corner(),[],[cellBox()],V0());const G=S.G,a2=G[0][0];
+ return{i:'The metric G from step 2.',p:'Cubic means G = a²·I: equal diagonal entries, zeros elsewhere. Hexagonal axes: |a| = |b|, α = β = 90°, γ = 120°. The cell type decides which spacing formula applies in step 6.',o:S.cub?`G = ${a2.toFixed(3)} × I, so ${g1('cubic')}, a = √${a2.toFixed(3)} = ${Math.sqrt(a2).toFixed(3)} Å.<br>Spacing: d = a / √(h²+k²+l²).`:S.hex?`G₁₁ = G₂₂ = ${G[0][0].toFixed(3)}, G₁₂ = ${G[0][1].toFixed(3)} (= −G₁₁/2), G₃₃ = ${G[2][2].toFixed(3)}. ${r1('Not cubic')}: hexagonal axes.<br>Spacing: 1/d² = (4/3)(h²+hk+k²)/a² + l²/c².`:`${r1('Not cubic')}, not hexagonal axes. The general spacing is used: 1/d² = h·G⁻¹·hᵀ.`}}},
+{t:'4 Centring (half-cell shifts)',c:()=>C4.map((t,i)=>sp(i==S.ci,'S.ci='+i+';go(1)')+'('+fr3(t)+')</button>').join(''),r(){const t=C4[S.ci],A=S.A,at=[],N=S.atoms.length,cc=u=>S.cen.some(c=>c.every((x,i)=>{const d=u[i]-x;return Math.abs(d-Math.round(d))<1e-6})),mt=C4.map(u=>N?S.atoms.filter(a=>has(a.el,a.f[0]+u[0],a.f[1]+u[1],a.f[2]+u[2])).length:(cc(u)?1:0));
+ if(N)S.atoms.forEach(a=>{const f=a.f.map((x,i)=>x+t[i]);at.push({p:cart(a.f,A),r:rad(a.el)*.35+.08,c:col(a.el)},{p:cart(f,A),r:rad(a.el)*.35+.16,c:has(a.el,f[0],f[1],f[2])?0x35e0c2:0xff3b30})});else corner().forEach((c,i)=>{at.push({p:c.p,r:.6,c:0xe9edf8},{p:add(c.p,cart(t,A)),r:.8,c:cc(t)?0x35e0c2:0xff3b30})});put(at,[],[cellBox()],V0());
+ return{i:`Every atom moved by a test shift t (pick one below the 3D view). Green copy: lands on an atom of the same element. Red: no match.`,p:'If all atoms land on matching atoms, the shift is a true symmetry of the crystal.',o:tb(['Shift t',N?'Atoms matched':'In op list','Result'],C4.map((u,i)=>['('+fr3(u)+')',N?mt[i]+' of '+N:(mt[i]?'yes':'no'),(N?mt[i]==N:mt[i])?g1('symmetry'):'not a symmetry']),S.ci)+`Centring found: ${g1(cenN())}, ${S.cen.length} copy(ies) of the basic pattern${N?`, ${N/S.cen.length} atoms each`:''}.`}}},
+{t:'5 Rotations (point group)',c:()=>rng('Operations applied','po',1,S.pgW.length,1),r(){const g0=[.137,.211,.383],pal=[0xff4d7e,0x35e0c2,0x6fa0ff,0xffc247,0xc77dff,0x9aff7a,0xff9f43,0xe9edf8],tp=[...new Set(S.pgW.map(tl))],cnt={};S.pgW.forEach(W=>cnt[tl(W)]=(cnt[tl(W)]||0)+1);
+ put(S.pgW.slice(0,S.po).map(W=>({p:cart(ap(W,g0).map(x=>x-Math.floor(x)),S.A),r:.9,c:pal[tp.indexOf(tl(W))%8]})),[],[cellBox()],V0());
+ return{i:`Metric-preserving integer matrices W (WᵀGW = G) combined with shifts, tested on ${S.atoms.length?S.atoms.length+' atoms':'the preset operations'}. 3D: one general point and its images under the operations found.`,p:'Move every atom by the operation and check that a matching atom sits there. The rotations make faces equivalent: all faces of one family must grow at the same rate.',o:tb(['Operation','Count'],Object.entries(cnt).map(([k,v])=>[k,v]))+`Point-group order ${S.pgW.length} (${pg()}); ${S.cen.length} centring copies; ${S.E.length} operations in total.<br>Space group (file): ${S.sg}.${S.atoms.length?'':' Preset operations are listed, not searched.'}`}}},
+{t:'6 Spacing of each family',c:dch,r(){const f=S.sel;put(S.atoms.length?S.atoms.map(a=>({p:cart(a.f,S.A),r:rad(a.el)*.3,c:col(a.el)})):corner(),[],[cellBox(),...stack(f,f.d,0x35e0c2,.16)],V0());const[h,k,l]=f.h,a=S.cell[0],c=S.cell[2],s=h*h+k*k+l*l,q=h*h+h*k+k*k;
+ const fm=S.cub?`d = a/√(h²+k²+l²) = ${f2(a)} / √${s} = ${f2(f.d)} Å`:S.hex?`1/d² = (4/3)(${q})/${f2(a*a)} + ${l*l}/${f2(c*c)} = ${(4/3*q/(a*a)+l*l/(c*c)).toFixed(6)}, d = ${f2(f.d)} Å`:`1/d² = h·G⁻¹·hᵀ = ${(1/f.d**2).toFixed(6)}, d = ${f2(f.d)} Å`;
+ return{i:`Family {${hk_(f.h)}}${L4(f.h)}: parallel planes, 3D: the stack through the cell.`,p:`Orbit h′ = hR⁻¹ (+ inversion) gives the faces of the family. ${fm}`,o:tb(['Family','d (Å)','Faces'],S.All.map((x,i)=>i).sort((x,y)=>S.All[y].d-S.All[x].d).slice(0,8).map(i=>{const x=S.All[i];return['{'+hk_(x.h)+'}'+L4(x.h),f2(x.d),x.orb.length]}))+'By spacing alone the widest family would win; step 7 shows which planes cancel.'}}},
+{t:'7 Which planes cancel',c:dch,r(){const f=S.sel;put([],[],[cellBox(),...stack(f,f.d,0xff4d7e,.1),...stack(f,f.deff,0x35e0c2,.2)],V0());const lst=[f,...S.All.slice().sort((x,y)=>y.d-x.d).filter(x=>x!=f).slice(0,4)],rows=[];
+ lst.forEach(x=>{for(let m=1;m<=Math.min(x.n,4);m++){const h=x.h.map(v=>v*m),F=S.atoms.length?Fh(h):null;rows.push([L(h),F==null?'–':F.toFixed(1),F==null?'–':(F/S.F0).toFixed(3),m==x.n?g1('present'):r1('cancelled')])}});
+ const ff=f.n>1?f:S.All.find(x=>x.n>1),t=S.cen.find(u=>u.some(x=>x>.01)),x=ff&&t?dot(ff.h,t):0;
+ return{i:`Centring: ${cenN()}. 3D: pink = planes at d, green = planes at d/n (first surviving order n). Family {${hk_(f.h)}} has n = ${f.n}.`,p:`A shift t puts an identical copy of every atom halfway (or ⅓, ⅔) between planes. Its wave has phase 2π(h·t) more than the original. ${ff&&t?`For ${L(ff.h)}: h·t = ${f2(x)}, extra phase = 2π × ${f2(x)}${Math.abs(x%1-.5)<.01?' = π: the two waves cancel, F = 0':' (not a half turn: partial or no cancellation)'}.`:'No family is cancelled here.'}<br>Rule found: ${rule()}.`,o:tb(['Reflection',S.atoms.length?'|F| (e⁻)':'|F|',S.atoms.length?'|F|/F(000)':'ratio','Verdict'],rows)+`deff = d / n, where n is the first surviving order.`}}},
+{t:'8 d_eff and BFDH distances',c:()=>'',r(){const ex=[];S.Q.filter(f=>f.R<2.6).slice(0,8).forEach(f=>f.orb.forEach(o=>{const g=[0,1,2].map(k=>dot(o,S.Ai[k])),n=sc(g,1/len(g));ex.push(plane(n,sc(n,f.R),3.2,new THREE.Color().setHSL(.9-.11*f.i,.65,.55),.3))}));put([{p:[0,0,0],r:.12,c:0xffffff}],[],ex,{c:[0,0,0],e:4});const lg=new Map(S.sol.log.map(l=>[l.f,l]));
+ return{i:'Families with their d and first surviving order n (steps 6–7).',p:'BFDH sets growth rate ∝ 1/deff. One wall per face at distance R = deff,largest / deff, so the slowest family sits at R = 1. 3D: the walls (R ≤ 2.6) around the centre.'+(S.cub?' For F-centred cubic crystals the edge a cancels: R₁₀₀ = 2/√3 = 1.1547 for every cell size.':''),o:tb(['Family','d','n','deff','R','Rank'],S.Q.slice(0,12).map((f,i)=>['{'+hk_(f.h)+'}'+L4(f.h),f2(f.d),f.n,f2(f.deff),f.R.toFixed(4),i+1]))+`${S.Q.length} widest families kept (of ${S.All.length} enumerated).`}}},
+{t:'9 Build by cutting',c:()=>rng('Walls applied (nearest first)','k9',1,S.Q.length,1),r(){const sol=S.sol,rk=new Map(sol.log.map((l,i)=>[l.f,i])),P=sol.P.filter(p=>p.i<0||rk.get(p.i)<S.k9),cur=sol.log[S.k9-1],ex=P.filter(p=>p.i==cur.f).map(p=>plane(p.n,sc(p.n,p.h),5,0xffc247,.25));const m=shape(P,ex);
+ return{i:`${S.k9} of ${S.Q.length} walls, nearest first. Each wall keeps x with n·x ≤ R. Faint blue box = start region (R = 14); gold = the wall just added.`,p:'The crystal is the region kept by all walls at once. A wall that cannot reach the current crystal never touches it: max(n·x) over the corners is below its R. Corners = three walls meeting.',o:(m.open?r1('Not closed yet: the walls so far leave the crystal open.')+'<br>':g1('Closed.')+` ${m.nf} faces, ${m.nv} corners.<br>`)+tb(['Wall family','R','Result'],sol.log.slice(0,Math.min(S.k9,14)).map(l=>{const f=S.All[l.f];return['{'+hk_(f.h)+'}',l.Rm.toFixed(4),l.t?g1('cuts the crystal'):`never touches (reach ${l.reach.toFixed(3)} ≤ R)`]}),S.k9-1)}}},
+{t:'10 Name and measure',c:()=>'',r(){const m=shape(S.sol.P,[new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...sc(S.sel?mesh0.ax:[0,0,1],-1.5*mesh0.rm)),new THREE.Vector3(...sc(mesh0.ax,1.5*mesh0.rm))]),new THREE.LineBasicMaterial({color:0xffc247}))]);
+ const sh=S.Q.filter(f=>m.ar[f.i]>1e-9).map(f=>[f.d,f.i,'{'+hk_(f.h)+'}'+L4(f.h),m.ar[f.i]/m.tot*100]),R=REF[S.pre],ck=[],cp=(n,v,e,tol)=>ck.push([n,v.toFixed(4),e,Math.abs(v-e)<=tol?g1('✓'):r1('✗')]);
+ if(R){if(R.nf){cp('faces',m.nf,R.nf,0);cp('corners',m.nv,R.nv,0);cp('edges',m.ne,R.ne,0);cp('volume',m.vol,R.vol,.002);cp('surface',m.tot,R.area,.002);cp('sphericity',m.psi,R.psi,.001)}R.sh.forEach(([d,p])=>{const x=sh.find(s=>Math.abs(s[0]-d)<.01);cp('share d='+d,x?x[3]:0,p,.15)});if(R.ba){cp('b/a',m.ba,R.ba,.002);cp('c/b',m.cb,R.cb,.002);cp('length',m.zl,R.zl,.01)}}
+ return{i:'The closed crystal from step 9.',p:'Edges from face boundaries (check: corners − edges + faces = 2). Areas and volume from triangles. Sphericity Ψ = π^(1/3)(6V)^(2/3)/A. Gyration tensor of the volume gives radii a ≥ b ≥ c; Zingg (1935): b/a < ⅔ elongated, c/b < ⅔ flat.',o:`${g1(m.nm)}: ${m.nf} faces, ${m.nv} corners, ${m.ne} edges (Euler ${m.nv-m.ne+m.nf}).`+tb(['Family','Surface share'],sh.map(s=>[s[2],s[3].toFixed(1)+' %']))+`Volume ${m.vol.toFixed(4)}, surface ${m.tot.toFixed(4)}, sphericity Ψ = ${m.psi.toFixed(4)}<br>Radii a : b : c = 1 : ${m.ba.toFixed(3)} : ${(m.ba*m.cb).toFixed(3)}<br>b/a = ${m.ba.toFixed(3)} ${m.ba<2/3?'< ⅔':'≥ ⅔'}, c/b = ${m.cb.toFixed(3)} ${m.cb<2/3?'< ⅔':'≥ ⅔'} → ${g1(m.hab)}<br>Long axis [${m.ax.map(x=>f2(x)).join(' ')}] (Cartesian), length ${m.zl.toFixed(3)}`+(ck.length?'<br>Check against the note (Part C):'+tb(['Quantity','Program','Note','OK'],ck):'')}}},
+{t:'11 What would change it?',c:()=>S.sol.log.filter(l=>l.t).slice(0,8).map(l=>sp(l.f==S.qi,'sq('+l.f+')')+'{'+hk_(S.All[l.f].h)+'}</button>').join('')+rng('R multiplier (additive slows the face: R down)','mu',.3,3,.05),r(){const mu={};mu[S.qi]=S.mu;const so=solve(mu),m=shape(so.P),b=S.sol.log.length,cl=S.cub?(()=>{const a=S.Q.find(f=>ab(f.h)=='0,0,1'),c=S.Q.find(f=>ab(f.h)=='1,1,1');if(!a||!c)return'';const r=c.R*((mu[c.i])||1)/(a.R*((mu[a.i])||1)),T=[['≤ 0.577','octahedron'],['0.577 to 1.155','truncated octahedron'],['1.155','cuboctahedron'],['1.155 to 1.732','truncated cube'],['≥ 1.732','cube']],ix=r<=.5774+1e-3?0:r<1.1547-1e-3?1:r<1.1547+1e-3?2:r<1.732-1e-3?3:4;return`R₁₁₁ / R₁₀₀ = ${r.toFixed(3)}`+tb(['R₁₁₁ / R₁₀₀','Shape'],T,ix)})():'';
+ return{i:`Wall family {${hk_(S.All[S.qi].h)}} scaled by ×${S.mu}. Everything else stays as in step 9.`,p:'Real additives, solvents and temperature change how fast each face grows. Scaling one R and rebuilding shows how the habit moves, like the morphology map.',o:`${g1(m.nm)} · ${m.hab} (b/a ${m.ba.toFixed(2)}, c/b ${m.cb.toFixed(2)}) · ${m.nf} faces`+cl+'<br>Limits (Part E): geometry only, no solvent, temperature or surface chemistry; only the widest 40 families are checked; non-cubic agreement with experiment is qualitative.'}}}];
+const hk_=h=>h.map(sg).join(' ');
+let mesh0={ax:[0,0,1],rm:10};
+function nv(){$('#nv').innerHTML='';(S.bm?BT:ST).forEach((s,i)=>{const b=document.createElement('button');b.textContent=S.bm?s.t:`${i+1}. ${s.t}`;b.onclick=()=>{S.step=i;go(1)};$('#nv').append(b)})}
+function mode(m){S.bm=m;S.step=0;$('#app').classList.toggle('b',!!m);$('#m1').classList.toggle('on',!!m);$('#m2').classList.toggle('on',!m);nv();go(1)}
+function pre(k){const mk=(R,t)=>({R,t}),P={A:{n:'Part A: MOF-5 (cell + Fm-3m)',cell:[25.86584,25.86584,25.86584,90,90,90],sg:'F m -3 m',cen:[[.5,.5,0],[.5,0,.5],[0,.5,.5]]},B:{n:'Part B: Mg-MOF-74 (cell + R-3)',cell:[26.136,26.136,6.942,90,90,120],sg:'R -3',cen:[[2/3,1/3,1/3],[1/3,2/3,2/3]]}}[k],Ws=[];
+ if(k=='A')[[0,1,2],[1,2,0],[2,0,1],[0,2,1],[2,1,0],[1,0,2]].forEach(p=>{for(let m=0;m<8;m++)Ws.push([0,1,2].map(i=>{const r=[0,0,0];r[p[i]]=m>>i&1?-1:1;return r}))});else{const r=[[0,-1,0],[1,-1,0],[0,0,1]],r2=[[-1,1,0],[-1,0,0],[0,0,1]],I=[[1,0,0],[0,1,0],[0,0,1]],ng=m=>m.map(x=>x.map(v=>-v||0));Ws.push(I,r,r2,ng(I),ng(r),ng(r2))}
+ Object.assign(S,{name:P.n,cell:P.cell,A:lat(P.cell),sg:P.sg,atoms:[],asym:[],ops:[],pre:k});S.Ai=inv3(S.A);S.vol=Math.abs(dot(S.A[0],crs(S.A[1],S.A[2])));S.diag=len(add(add(S.A[0],S.A[1]),S.A[2]));[[0,0,0],...P.cen].forEach(t=>Ws.forEach(W=>S.ops.push(mk(W,t))));an();$('#fn').textContent=P.n;$('#msg').hidden=1}
+$('#pb').onclick=()=>{pre('B');mode(1)};$('#pa').onclick=()=>{pre('A');mode(1)};$('#m1').onclick=()=>mode(1);$('#m2').onclick=()=>mode(0);
+rs();pre('B');mode(1);
+</script></body></html>
